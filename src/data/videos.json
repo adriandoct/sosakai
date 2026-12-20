@@ -108,5 +108,38 @@
     "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
     "videoUrl": "https://www.youtube-nocookie.com/embed/Qp_haJk4Wn0?autoplay=1&rel=0&playsinline=1",
     "thumbnail": "https://img.youtube.com/vi/Qp_haJk4Wn0/hqdefault.jpg"
+  },
+  {
+    "id": "SR-MABUNI-YOTSU-01",
+    "title": "MABUNI YOTSU NO KATAS",
+    "category": "Katas Básicos",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/uLkBMl38W9w?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/uLkBMl38W9w/hqdefault.jpg"
+  },
+  {
+    "id": "SR-KIHON-KATAS-01",
+    "title": "KIHON NO KATAS",
+    "category": "Katas Básicos",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/0k8p-7SDNEA?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/0k8p-7SDNEA/hqdefault.jpg"
+  },
+  {
+    "id": "SR-SAKUGAWA-TEN-01",
+    "title": "SAKUGAWA TEN NO KATA",
+    "category": "Katas Básicos",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/M_9WqjZ0V7w?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/M_9WqjZ0V7w/hqdefault.jpg"
   }
 ]
