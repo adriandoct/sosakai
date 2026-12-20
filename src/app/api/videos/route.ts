@@ -73,8 +73,85 @@ function deduplicateVideos(list: VideoRecord[]): VideoRecord[] {
 
 // =========================================================================
 // GLOBAL PERSISTENT STORAGE ADAPTERS (works across ALL countries & devices)
-// Priority: 1) Upstash / Vercel KV  2) GitHub Repo  3) Supabase  4) File/Static
+// Priority:
+//   1) Supabase Storage (private bucket `dojo-data/videos.json` via secret key)
+//   2) Upstash / Vercel KV
+//   3) GitHub Repository Contents API
+//   4) Supabase Postgres table (`dojo_videos`)
+//   5) Local / static fallback (`src/data/videos.json`)
 // =========================================================================
+
+function getSupabaseServerConfig() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const secretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && secretKey && !url.includes("xebnswbzcylfnuffyfjf")) {
+    return { url: url.replace(/\/$/, ""), key: secretKey };
+  }
+  return null;
+}
+
+async function readFromSupabaseStorage(): Promise<VideoRecord[] | null> {
+  const sb = getSupabaseServerConfig();
+  if (!sb) return null;
+  try {
+    const res = await fetch(
+      `${sb.url}/storage/v1/object/dojo-data/videos.json?t=${Date.now()}`,
+      {
+        headers: {
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`,
+        },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return null;
+    const parsed = await res.json();
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeToSupabaseStorage(videos: VideoRecord[]): Promise<boolean> {
+  const sb = getSupabaseServerConfig();
+  if (!sb) return false;
+  try {
+    const headers = {
+      apikey: sb.key,
+      Authorization: `Bearer ${sb.key}`,
+      "Content-Type": "application/json",
+    };
+
+    const upload = async () =>
+      fetch(`${sb.url}/storage/v1/object/dojo-data/videos.json`, {
+        method: "POST",
+        headers: {
+          ...headers,
+          "x-upsert": "true",
+          "cache-control": "0",
+        },
+        body: JSON.stringify(videos, null, 2),
+      });
+
+    let res = await upload();
+    if (res.ok) return true;
+
+    // If bucket doesn't exist yet, create private bucket and retry once
+    if (res.status === 400 || res.status === 404) {
+      await fetch(`${sb.url}/storage/v1/bucket`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ id: "dojo-data", name: "dojo-data", public: false }),
+      }).catch(() => {});
+      res = await upload();
+      return res.ok;
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 function getKvConfig() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -184,17 +261,20 @@ async function writeToGithub(videos: VideoRecord[], message: string): Promise<bo
   }
 }
 
-function getSupabaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+function getSupabaseTableConfig() {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (url && key && !url.includes("xebnswbzcylfnuffyfjf")) {
     return { url: url.replace(/\/$/, ""), key };
   }
   return null;
 }
 
-async function readFromSupabase(): Promise<VideoRecord[] | null> {
-  const sb = getSupabaseConfig();
+async function readFromSupabaseTable(): Promise<VideoRecord[] | null> {
+  const sb = getSupabaseTableConfig();
   if (!sb) return null;
   try {
     const res = await fetch(`${sb.url}/rest/v1/dojo_videos?select=*&order=created_at.asc`, {
@@ -223,58 +303,6 @@ async function readFromSupabase(): Promise<VideoRecord[] | null> {
   }
 }
 
-async function writeToSupabase(videos: VideoRecord[]): Promise<boolean> {
-  const sb = getSupabaseConfig();
-  if (!sb) return false;
-  try {
-    // Upsert all current videos
-    const payload = videos.map((v) => ({
-      id: v.id,
-      title: v.title,
-      category: v.category,
-      duration: v.duration,
-      level: v.level,
-      instructor: v.instructor,
-      description: v.description,
-      video_url: v.videoUrl,
-      thumbnail: v.thumbnail,
-    }));
-    const res = await fetch(`${sb.url}/rest/v1/dojo_videos?on_conflict=id`, {
-      method: "POST",
-      headers: {
-        apikey: sb.key,
-        Authorization: `Bearer ${sb.key}`,
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates",
-      },
-      body: JSON.stringify(payload),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function deleteFromSupabase(id: string): Promise<boolean> {
-  const sb = getSupabaseConfig();
-  if (!sb) return false;
-  try {
-    const res = await fetch(
-      `${sb.url}/rest/v1/dojo_videos?id=eq.${encodeURIComponent(id)}`,
-      {
-        method: "DELETE",
-        headers: {
-          apikey: sb.key,
-          Authorization: `Bearer ${sb.key}`,
-        },
-      }
-    );
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
 function getWritablePath() {
   if (process.env.VERCEL || process.env.NODE_ENV === "production") {
     return path.join("/tmp", "sosakai_videos.json");
@@ -291,12 +319,10 @@ function readVideosFromFile(): VideoRecord[] {
 
   const combined: VideoRecord[] = [...defaults];
 
-  // Merge in-memory server cache
   if (Array.isArray(serverVideosCache) && serverVideosCache.length > 0) {
     combined.push(...serverVideosCache);
   }
 
-  // Merge disk cache if available
   try {
     const writablePath = getWritablePath();
     if (fs.existsSync(writablePath)) {
@@ -332,31 +358,48 @@ function saveVideosToFile(videos: VideoRecord[]) {
 async function readGlobalVideos(): Promise<{ videos: VideoRecord[]; mode: string }> {
   const defaults = (defaultVideos as VideoRecord[]).filter((v) => !isBlacklisted(v));
 
-  // 1. Upstash / Vercel KV
-  const kvVideos = await readFromKv();
-  if (kvVideos && kvVideos.length > 0) {
-    const merged = deduplicateVideos(kvVideos);
-    serverVideosCache = merged;
-    return { videos: merged, mode: "kv" };
+  // 1. Supabase Storage (authoritative global JSON in private bucket `dojo-data`)
+  const sbStorage = await readFromSupabaseStorage();
+  if (sbStorage !== null) {
+    const clean = deduplicateVideos(sbStorage);
+    serverVideosCache = clean;
+    return { videos: clean, mode: "supabase-storage" };
   }
 
-  // 2. GitHub Repository Contents API
+  // If Supabase Storage is configured but videos.json hasn't been initialized yet, seed it
+  if (getSupabaseServerConfig()) {
+    const seeded = await writeToSupabaseStorage(defaults);
+    if (seeded) {
+      serverVideosCache = defaults;
+      return { videos: defaults, mode: "supabase-storage" };
+    }
+  }
+
+  // 2. Upstash / Vercel KV
+  const kvVideos = await readFromKv();
+  if (kvVideos !== null) {
+    const clean = deduplicateVideos(kvVideos);
+    serverVideosCache = clean;
+    return { videos: clean, mode: "kv" };
+  }
+
+  // 3. GitHub Repository Contents API
   const gh = await readFromGithub();
   if (gh && gh.videos.length > 0) {
-    const merged = deduplicateVideos(gh.videos);
-    serverVideosCache = merged;
-    return { videos: merged, mode: "github" };
+    const clean = deduplicateVideos(gh.videos);
+    serverVideosCache = clean;
+    return { videos: clean, mode: "github" };
   }
 
-  // 3. Supabase
-  const sbVideos = await readFromSupabase();
-  if (sbVideos && sbVideos.length > 0) {
-    const merged = deduplicateVideos([...defaults, ...sbVideos]);
+  // 4. Supabase Postgres Table
+  const sbTable = await readFromSupabaseTable();
+  if (sbTable && sbTable.length > 0) {
+    const merged = deduplicateVideos([...defaults, ...sbTable]);
     serverVideosCache = merged;
     return { videos: merged, mode: "supabase" };
   }
 
-  // 4. Local / static fallback
+  // 5. Local / static fallback
   return { videos: readVideosFromFile(), mode: "static" };
 }
 
@@ -364,9 +407,9 @@ async function persistGlobalVideos(videos: VideoRecord[], commitMessage: string)
   const clean = deduplicateVideos(videos);
   saveVideosToFile(clean);
 
+  if (await writeToSupabaseStorage(clean)) return "supabase-storage";
   if (await writeToKv(clean)) return "kv";
   if (await writeToGithub(clean, commitMessage)) return "github";
-  if (await writeToSupabase(clean)) return "supabase";
   return "static";
 }
 
@@ -485,7 +528,6 @@ export async function DELETE(req: NextRequest) {
       if (targetYtId && extractYouTubeId(v.videoUrl) === targetYtId) return false;
       return true;
     });
-    await deleteFromSupabase(id);
     const mode = await persistGlobalVideos(updated, `Eliminar video ${id}`);
     return NextResponse.json(updated, {
       headers: {

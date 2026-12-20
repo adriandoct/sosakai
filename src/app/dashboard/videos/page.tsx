@@ -400,50 +400,81 @@ export default function VideosPage() {
 
     // 3. Bi-directional sync with server API (always bypass browser/CDN cache for global consistency)
     fetch("/api/videos", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((serverData) => {
-        if (Array.isArray(serverData)) {
-          const defaultKeys = new Set(
-            (defaultVideos as DojoVideo[]).map((def) => getVideoUniqueKey(def))
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const mode = res.headers.get("X-Storage-Mode") || "static";
+        const data = await res.json();
+        return { mode, data };
+      })
+      .then((result) => {
+        if (!result || !Array.isArray(result.data)) return;
+        const { mode, data: serverData } = result;
+        const isCloudMode = mode !== "static";
+
+        if (isCloudMode) {
+          // Global cloud DB is active: server is the authoritative source of truth worldwide
+          const validServer = (serverData as DojoVideo[]).filter(
+            (v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v)
           );
-          const currentCustom = getCustomVideos();
-          const serverCustom = serverData.filter(
-            (v: DojoVideo) =>
-              v &&
-              v.id &&
-              v.videoUrl &&
-              !isDemoOrBlacklisted(v) &&
-              !isDeleted(v.id, v.title) &&
-              !defaultKeys.has(getVideoUniqueKey(v))
+          const serverKeys = new Set(validServer.map((v) => getVideoUniqueKey(v)));
+          const pendingCustom = getCustomVideos().filter(
+            (v) => v && v.videoUrl && !serverKeys.has(getVideoUniqueKey(v))
           );
 
-          if (serverCustom.length > 0) {
-            const map = new Map<string, DojoVideo>();
-            currentCustom.forEach((v) => map.set(getVideoUniqueKey(v), v));
-            serverCustom.forEach((v: DojoVideo) => {
-              const key = getVideoUniqueKey(v);
-              if (!map.has(key)) {
-                map.set(key, v);
-                recordUndeletedVideo(v.id, v.title);
-              }
-            });
-            const merged = Array.from(map.values());
-            saveCustomVideos(merged);
-          }
-
-          const refreshed = loadAllVideos();
-          setVideos(refreshed);
-
-          // Upload any client custom videos to server so other devices/countries get them
-          const pendingCustom = getCustomVideos();
           if (pendingCustom.length > 0) {
+            // Push any local-only custom videos once to the global cloud DB
             fetch("/api/videos", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ syncBatch: pendingCustom }),
-            }).catch(() => {});
+            })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((mergedServer) => {
+                if (Array.isArray(mergedServer)) {
+                  const clean = (mergedServer as DojoVideo[]).filter(
+                    (v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v)
+                  );
+                  setVideos(clean);
+                  saveCustomVideos([]);
+                }
+              })
+              .catch(() => {});
+          } else {
+            setVideos(validServer);
+            saveCustomVideos([]);
           }
+          return;
         }
+
+        // Fallback when cloud storage env vars are not yet configured
+        const defaultKeys = new Set(
+          (defaultVideos as DojoVideo[]).map((def) => getVideoUniqueKey(def))
+        );
+        const currentCustom = getCustomVideos();
+        const serverCustom = (serverData as DojoVideo[]).filter(
+          (v) =>
+            v &&
+            v.id &&
+            v.videoUrl &&
+            !isDemoOrBlacklisted(v) &&
+            !isDeleted(v.id, v.title) &&
+            !defaultKeys.has(getVideoUniqueKey(v))
+        );
+
+        if (serverCustom.length > 0) {
+          const map = new Map<string, DojoVideo>();
+          currentCustom.forEach((v) => map.set(getVideoUniqueKey(v), v));
+          serverCustom.forEach((v) => {
+            const key = getVideoUniqueKey(v);
+            if (!map.has(key)) {
+              map.set(key, v);
+              recordUndeletedVideo(v.id, v.title);
+            }
+          });
+          saveCustomVideos(Array.from(map.values()));
+        }
+
+        setVideos(loadAllVideos());
       })
       .catch(() => {});
   }, []);
@@ -487,11 +518,13 @@ export default function VideosPage() {
     ];
     saveCustomVideos(updatedCustom);
 
-    // 3. Update active UI state
-    const all = loadAllVideos();
-    setVideos(all);
+    // 3. Update active UI state immediately
+    setVideos((prev) => {
+      const key = getVideoUniqueKey(newVideo);
+      return [...prev.filter((v) => v.id !== newVideo.id && getVideoUniqueKey(v) !== key), newVideo];
+    });
 
-    // 4. Save to server API with syncBatch so server runtime never loses it
+    // 4. Save permanently to global cloud server (Supabase Storage / KV / GitHub)
     fetch("/api/videos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -499,7 +532,20 @@ export default function VideosPage() {
         ...newVideo,
         syncBatch: updatedCustom,
       }),
-    }).catch(() => {});
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const mode = res.headers.get("X-Storage-Mode") || "static";
+        const serverList = await res.json();
+        if (mode !== "static" && Array.isArray(serverList)) {
+          const clean = (serverList as DojoVideo[]).filter(
+            (v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v)
+          );
+          setVideos(clean);
+          saveCustomVideos([]);
+        }
+      })
+      .catch(() => {});
 
     // Reset Form & show notification
     setFormData({
@@ -515,7 +561,7 @@ export default function VideosPage() {
 
     setNotification({
       type: "success",
-      text: `¡Video "${newVideo.title}" vinculado con éxito de forma permanente!`,
+      text: `¡Video "${newVideo.title}" publicado globalmente con éxito!`,
     });
     setTimeout(() => setNotification(null), 4000);
   };
@@ -526,28 +572,14 @@ export default function VideosPage() {
 
     const newInstructor = editingInstructorVideo.instructor.trim();
 
-    // Update in custom videos or add as override
-    const custom = getCustomVideos();
-    const foundInCustom = custom.some((v) => v.id === editingInstructorVideo.id);
-
-    let updatedCustom: DojoVideo[];
-    if (foundInCustom) {
-      updatedCustom = custom.map((v) =>
+    // Update UI immediately
+    setVideos((prev) =>
+      prev.map((v) =>
         v.id === editingInstructorVideo.id ? { ...v, instructor: newInstructor } : v
-      );
-    } else {
-      const def = (defaultVideos as DojoVideo[]).find((d) => d.id === editingInstructorVideo.id);
-      if (def) {
-        updatedCustom = [...custom, { ...def, instructor: newInstructor }];
-      } else {
-        updatedCustom = custom;
-      }
-    }
-    saveCustomVideos(updatedCustom);
+      )
+    );
 
-    setVideos(loadAllVideos());
-
-    // Inform server API
+    // Inform global cloud server
     fetch("/api/videos", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -555,7 +587,18 @@ export default function VideosPage() {
         id: editingInstructorVideo.id,
         instructor: newInstructor,
       }),
-    }).catch(() => {});
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const mode = res.headers.get("X-Storage-Mode") || "static";
+        const serverList = await res.json();
+        if (mode !== "static" && Array.isArray(serverList)) {
+          setVideos(
+            (serverList as DojoVideo[]).filter((v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v))
+          );
+        }
+      })
+      .catch(() => {});
 
     const title = editingInstructorVideo.title;
     setEditingInstructorVideo(null);
@@ -598,12 +641,23 @@ export default function VideosPage() {
       )
     );
 
-    // 4. Inform server
+    // 4. Delete permanently in global cloud server
     fetch("/api/videos", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: videoToDelete.id, videoUrl: videoToDelete.videoUrl }),
-    }).catch(() => {});
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const mode = res.headers.get("X-Storage-Mode") || "static";
+        const serverList = await res.json();
+        if (mode !== "static" && Array.isArray(serverList)) {
+          setVideos(
+            (serverList as DojoVideo[]).filter((v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v))
+          );
+        }
+      })
+      .catch(() => {});
 
     const deletedTitle = videoToDelete.title;
     setVideoToDelete(null);
