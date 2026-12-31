@@ -373,9 +373,9 @@ function getFallbackPath() {
 
 function readVideosFromFile(): VideoRecord[] {
   const defaults = (defaultVideos as VideoRecord[]).filter((v) => !isBlacklisted(v));
+  const combined: VideoRecord[] = [];
 
-  const combined: VideoRecord[] = [...defaults];
-
+  // Put saved runtime/disk entries FIRST so category/instructor edits take precedence over defaults
   if (Array.isArray(serverVideosCache) && serverVideosCache.length > 0) {
     combined.push(...serverVideosCache);
   }
@@ -390,6 +390,8 @@ function readVideosFromFile(): VideoRecord[] {
       }
     }
   } catch {}
+
+  combined.push(...defaults);
 
   const merged = deduplicateVideos(combined).filter((v) => !serverDeletedCache.has(v.id));
   serverVideosCache = merged;
@@ -549,18 +551,24 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const { id, instructor, title, category } = await req.json();
+    const { id, videoUrl, instructor, title, category, level, duration, description } = await req.json();
     if (!id) {
       return NextResponse.json({ error: "ID de video requerido" }, { status: 400 });
     }
+    const targetYtId = extractYouTubeId(videoUrl);
     const { videos: current } = await readGlobalVideos();
     const updated = current.map((v) => {
-      if (v.id === id) {
+      const matches =
+        v.id === id || (targetYtId !== null && extractYouTubeId(v.videoUrl) === targetYtId);
+      if (matches) {
         return {
           ...v,
           ...(instructor !== undefined ? { instructor } : {}),
           ...(title !== undefined ? { title } : {}),
-          ...(category !== undefined ? { category } : {}),
+          ...(category !== undefined ? { category: normalizeCategory(category) } : {}),
+          ...(level !== undefined ? { level } : {}),
+          ...(duration !== undefined ? { duration } : {}),
+          ...(description !== undefined ? { description } : {}),
         };
       }
       return v;

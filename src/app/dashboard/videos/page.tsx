@@ -245,10 +245,16 @@ function loadAllVideos(): DojoVideo[] {
         map.set(key, v);
         remainingCustom.push(v);
       } else if (
-        existing.id === v.id &&
-        (v.instructor !== existing.instructor || v.category !== existing.category)
+        v.instructor !== existing.instructor ||
+        normalizeVideoCategory(v.category) !== normalizeVideoCategory(existing.category) ||
+        v.title !== existing.title
       ) {
-        map.set(key, { ...existing, instructor: v.instructor, category: v.category });
+        map.set(key, {
+          ...existing,
+          title: v.title || existing.title,
+          instructor: v.instructor,
+          category: normalizeVideoCategory(v.category),
+        });
         remainingCustom.push(v);
       }
     }
@@ -363,6 +369,7 @@ export default function VideosPage() {
   const [videoToDelete, setVideoToDelete] = useState<DojoVideo | null>(null);
   const [editingInstructorVideo, setEditingInstructorVideo] = useState<{
     id: string;
+    videoUrl: string;
     title: string;
     instructor: string;
     category: VideoCategory;
@@ -585,10 +592,11 @@ export default function VideosPage() {
       description: "",
     });
     setIsAddOpen(false);
+    setSelectedCategory(newVideo.category);
 
     setNotification({
       type: "success",
-      text: `¡Video "${newVideo.title}" publicado globalmente con éxito!`,
+      text: `¡Video "${newVideo.title}" publicado en "${newVideo.category}"!`,
     });
     setTimeout(() => setNotification(null), 4000);
   };
@@ -597,35 +605,43 @@ export default function VideosPage() {
     e.preventDefault();
     if (!editingInstructorVideo) return;
 
+    const newTitle = editingInstructorVideo.title.trim();
     const newInstructor = editingInstructorVideo.instructor.trim();
-    const newCategory = editingInstructorVideo.category;
+    const newCategory = normalizeVideoCategory(editingInstructorVideo.category);
+    const targetKey = getVideoUniqueKey(editingInstructorVideo);
 
-    // Persist local override in case cloud storage isn't configured yet
+    // Persist local override safely (never deletes any video)
     const custom = getCustomVideos();
-    const foundInCustom = custom.some((v) => v.id === editingInstructorVideo.id);
-    if (foundInCustom) {
-      saveCustomVideos(
-        custom.map((v) =>
-          v.id === editingInstructorVideo.id
-            ? { ...v, instructor: newInstructor, category: newCategory }
-            : v
-        )
+    const existingVideo =
+      videos.find((v) => v.id === editingInstructorVideo.id || getVideoUniqueKey(v) === targetKey) ||
+      (defaultVideos as DojoVideo[]).find(
+        (d) => d.id === editingInstructorVideo.id || getVideoUniqueKey(d) === targetKey
       );
-    } else {
-      const def = (defaultVideos as DojoVideo[]).find((d) => d.id === editingInstructorVideo.id);
-      if (def) {
-        saveCustomVideos([...custom, { ...def, instructor: newInstructor, category: newCategory }]);
-      }
+
+    if (existingVideo) {
+      const updatedRecord: DojoVideo = {
+        ...existingVideo,
+        title: newTitle || existingVideo.title,
+        instructor: newInstructor,
+        category: newCategory,
+      };
+      const filteredCustom = custom.filter(
+        (v) => v.id !== existingVideo.id && getVideoUniqueKey(v) !== targetKey
+      );
+      saveCustomVideos([...filteredCustom, updatedRecord]);
     }
 
-    // Update UI immediately
+    // Update UI immediately without removing any video
     setVideos((prev) =>
       prev.map((v) =>
-        v.id === editingInstructorVideo.id
-          ? { ...v, instructor: newInstructor, category: newCategory }
+        v.id === editingInstructorVideo.id || getVideoUniqueKey(v) === targetKey
+          ? { ...v, title: newTitle || v.title, instructor: newInstructor, category: newCategory }
           : v
       )
     );
+
+    // Switch active tab to the updated category so the admin immediately sees the moved video
+    setSelectedCategory(newCategory);
 
     // Inform global cloud server
     fetch("/api/videos", {
@@ -633,6 +649,8 @@ export default function VideosPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id: editingInstructorVideo.id,
+        videoUrl: editingInstructorVideo.videoUrl,
+        title: newTitle || undefined,
         instructor: newInstructor,
         category: newCategory,
       }),
@@ -643,21 +661,23 @@ export default function VideosPage() {
         const serverList = await res.json();
         if (mode !== "static" && Array.isArray(serverList)) {
           setVideos(
-            (serverList as DojoVideo[]).filter((v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v))
+            (serverList as DojoVideo[])
+              .filter((v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v))
+              .map(normalizeVideo)
           );
           saveCustomVideos([]);
         }
       })
       .catch(() => {});
 
-    const title = editingInstructorVideo.title;
+    const finalTitle = newTitle || editingInstructorVideo.title;
     setEditingInstructorVideo(null);
 
     setNotification({
       type: "success",
-      text: `Video "${title}" actualizado (${newCategory}${newInstructor ? ` • ${newInstructor}` : ""}).`,
+      text: `Video "${finalTitle}" guardado en "${newCategory}"${newInstructor ? ` • ${newInstructor}` : ""}.`,
     });
-    setTimeout(() => setNotification(null), 3500);
+    setTimeout(() => setNotification(null), 4000);
   };
 
   const handleConfirmDelete = () => {
@@ -950,12 +970,13 @@ export default function VideosPage() {
                       onClick={() =>
                         setEditingInstructorVideo({
                           id: item.id,
+                          videoUrl: item.videoUrl,
                           title: item.title,
                           instructor: item.instructor || "",
-                          category: item.category,
+                          category: normalizeVideoCategory(item.category),
                         })
                       }
-                      title="Modificar categoría o instructor"
+                      title="Editar categoría, título o instructor"
                     >
                       <Edit3 size={13} />
                       <span>{item.instructor ? "Editar" : "Asignar"}</span>
@@ -1284,7 +1305,7 @@ export default function VideosPage() {
                 </p>
 
                 <div className={styles.formGroup}>
-                  <label>Categoría Marcial</label>
+                  <label>Categoría Marcial *</label>
                   <select
                     value={editingInstructorVideo.category}
                     onChange={(e) =>
@@ -1300,6 +1321,18 @@ export default function VideosPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label>Título del Video</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingInstructorVideo.title}
+                    onChange={(e) =>
+                      setEditingInstructorVideo({ ...editingInstructorVideo, title: e.target.value })
+                    }
+                  />
                 </div>
 
                 <div className={styles.formGroup}>
