@@ -544,7 +544,7 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const { id, instructor, title } = await req.json();
+    const { id, instructor, title, category } = await req.json();
     if (!id) {
       return NextResponse.json({ error: "ID de video requerido" }, { status: 400 });
     }
@@ -555,6 +555,7 @@ export async function PUT(req: NextRequest) {
           ...v,
           ...(instructor !== undefined ? { instructor } : {}),
           ...(title !== undefined ? { title } : {}),
+          ...(category !== undefined ? { category } : {}),
         };
       }
       return v;

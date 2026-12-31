@@ -19,12 +19,19 @@ import styles from "../dojo-modules.module.css";
 import { useUser } from "../UserContext";
 import defaultVideos from "@/data/videos.json";
 
-type VideoCategory =
-  | "Katas Básicos"
-  | "Katas Avanzados"
-  | "Kumite & Combate"
-  | "Bunkai & Defensa Personal"
-  | "Acondicionamiento";
+const VIDEO_CATEGORIES = [
+  "Katas Básicos",
+  "Katas Básicas",
+  "Katas Elementales",
+  "Katas Intermedias",
+  "Primera Kata Fundamental",
+  "Katas Avanzados",
+  "Kumite & Combate",
+  "Bunkai & Defensa Personal",
+  "Acondicionamiento",
+] as const;
+
+type VideoCategory = (typeof VIDEO_CATEGORIES)[number];
 
 type VideoLevel = "Principiante" | "Intermedio" | "Avanzado" | "Todos";
 
@@ -221,8 +228,11 @@ function loadAllVideos(): DojoVideo[] {
       if (!existing) {
         map.set(key, v);
         remainingCustom.push(v);
-      } else if (existing.id === v.id && v.instructor !== existing.instructor) {
-        map.set(key, { ...existing, instructor: v.instructor });
+      } else if (
+        existing.id === v.id &&
+        (v.instructor !== existing.instructor || v.category !== existing.category)
+      ) {
+        map.set(key, { ...existing, instructor: v.instructor, category: v.category });
         remainingCustom.push(v);
       }
     }
@@ -339,6 +349,7 @@ export default function VideosPage() {
     id: string;
     title: string;
     instructor: string;
+    category: VideoCategory;
   } | null>(null);
   const [notification, setNotification] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -571,11 +582,32 @@ export default function VideosPage() {
     if (!editingInstructorVideo) return;
 
     const newInstructor = editingInstructorVideo.instructor.trim();
+    const newCategory = editingInstructorVideo.category;
+
+    // Persist local override in case cloud storage isn't configured yet
+    const custom = getCustomVideos();
+    const foundInCustom = custom.some((v) => v.id === editingInstructorVideo.id);
+    if (foundInCustom) {
+      saveCustomVideos(
+        custom.map((v) =>
+          v.id === editingInstructorVideo.id
+            ? { ...v, instructor: newInstructor, category: newCategory }
+            : v
+        )
+      );
+    } else {
+      const def = (defaultVideos as DojoVideo[]).find((d) => d.id === editingInstructorVideo.id);
+      if (def) {
+        saveCustomVideos([...custom, { ...def, instructor: newInstructor, category: newCategory }]);
+      }
+    }
 
     // Update UI immediately
     setVideos((prev) =>
       prev.map((v) =>
-        v.id === editingInstructorVideo.id ? { ...v, instructor: newInstructor } : v
+        v.id === editingInstructorVideo.id
+          ? { ...v, instructor: newInstructor, category: newCategory }
+          : v
       )
     );
 
@@ -586,6 +618,7 @@ export default function VideosPage() {
       body: JSON.stringify({
         id: editingInstructorVideo.id,
         instructor: newInstructor,
+        category: newCategory,
       }),
     })
       .then(async (res) => {
@@ -596,6 +629,7 @@ export default function VideosPage() {
           setVideos(
             (serverList as DojoVideo[]).filter((v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v))
           );
+          saveCustomVideos([]);
         }
       })
       .catch(() => {});
@@ -605,9 +639,7 @@ export default function VideosPage() {
 
     setNotification({
       type: "success",
-      text: newInstructor
-        ? `Instructor "${newInstructor}" asignado a "${title}".`
-        : `Se dejó en blanco el instructor de "${title}".`,
+      text: `Video "${title}" actualizado (${newCategory}${newInstructor ? ` • ${newInstructor}` : ""}).`,
     });
     setTimeout(() => setNotification(null), 3500);
   };
@@ -742,14 +774,7 @@ export default function VideosPage() {
         </div>
 
         <div className={styles.filterTabs}>
-          {[
-            "Todas",
-            "Katas Básicos",
-            "Katas Avanzados",
-            "Kumite & Combate",
-            "Bunkai & Defensa Personal",
-            "Acondicionamiento",
-          ].map((cat) => (
+          {["Todas", ...VIDEO_CATEGORIES].map((cat) => (
             <button
               key={cat}
               className={`${styles.filterTab} ${selectedCategory === cat ? styles.filterTabActive : ""}`}
@@ -911,9 +936,10 @@ export default function VideosPage() {
                           id: item.id,
                           title: item.title,
                           instructor: item.instructor || "",
+                          category: item.category,
                         })
                       }
-                      title="Asignar o modificar instructor"
+                      title="Modificar categoría o instructor"
                     >
                       <Edit3 size={13} />
                       <span>{item.instructor ? "Editar" : "Asignar"}</span>
@@ -1135,11 +1161,11 @@ export default function VideosPage() {
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value as VideoCategory })}
                   >
-                    <option value="Katas Básicos">Katas Básicos</option>
-                    <option value="Katas Avanzados">Katas Avanzados</option>
-                    <option value="Kumite & Combate">Kumite & Combate</option>
-                    <option value="Bunkai & Defensa Personal">Bunkai & Defensa Personal</option>
-                    <option value="Acondicionamiento">Acondicionamiento</option>
+                    {VIDEO_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1227,7 +1253,7 @@ export default function VideosPage() {
         <div className={styles.modalOverlay} onClick={() => setEditingInstructorVideo(null)}>
           <div className={styles.modalBox} style={{ maxWidth: "480px" }} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
-              <h2>Asignar / Modificar Instructor</h2>
+              <h2>Editar Categoría e Instructor</h2>
               <button className={styles.modalClose} onClick={() => setEditingInstructorVideo(null)}>
                 <X size={20} />
               </button>
@@ -1236,10 +1262,29 @@ export default function VideosPage() {
             <form onSubmit={handleSaveInstructor}>
               <div className={styles.modalBody}>
                 <p style={{ color: "#cbd5e1", fontSize: "0.9rem", lineHeight: 1.5, marginBottom: "1rem" }}>
-                  Define o actualiza el instructor asignado para el video:
+                  Actualiza la categoría o el instructor asignado para el video:
                   <br />
                   <strong style={{ color: "#f8fafc" }}>{editingInstructorVideo.title}</strong>
                 </p>
+
+                <div className={styles.formGroup}>
+                  <label>Categoría Marcial</label>
+                  <select
+                    value={editingInstructorVideo.category}
+                    onChange={(e) =>
+                      setEditingInstructorVideo({
+                        ...editingInstructorVideo,
+                        category: e.target.value as VideoCategory,
+                      })
+                    }
+                  >
+                    {VIDEO_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
                 <div className={styles.formGroup}>
                   <label>Sensei / Instructor Asignado</label>
@@ -1267,7 +1312,7 @@ export default function VideosPage() {
                   Cancelar
                 </button>
                 <button type="submit" className={styles.btnPrimary}>
-                  Guardar Instructor
+                  Guardar Cambios
                 </button>
               </div>
             </form>
