@@ -357,7 +357,7 @@ export default function VideosPage() {
 
   const [videos, setVideos] = useState<DojoVideo[]>(() => loadAllVideos());
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("Todas");
+  const [selectedCategory, setSelectedCategory] = useState<VideoCategory>(VIDEO_CATEGORIES[0]);
   const [activeVideo, setActiveVideo] = useState<DojoVideo | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [videoToDelete, setVideoToDelete] = useState<DojoVideo | null>(null);
@@ -722,7 +722,7 @@ export default function VideosPage() {
       v.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       v.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
       Boolean(v.instructor && v.instructor.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesCat = selectedCategory === "Todas" || v.category === selectedCategory;
+    const matchesCat = v.category === selectedCategory;
     return matchesSearch && matchesCat;
   });
 
@@ -790,7 +790,7 @@ export default function VideosPage() {
         </div>
 
         <div className={styles.filterTabs}>
-          {["Todas", ...VIDEO_CATEGORIES].map((cat) => (
+          {VIDEO_CATEGORIES.map((cat) => (
             <button
               key={cat}
               className={`${styles.filterTab} ${selectedCategory === cat ? styles.filterTabActive : ""}`}
