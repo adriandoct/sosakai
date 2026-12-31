@@ -51,7 +51,7 @@ CREATE POLICY "dojo_videos_public_read"
   TO anon, authenticated
   USING (true);
 
--- Cargar los 13 videos oficiales actuales sin borrar ni duplicar
+-- Cargar los 17 videos oficiales actuales clasificados por categoría sin borrar ni duplicar
 INSERT INTO public.dojo_videos (id, title, category, duration, level, instructor, description, video_url, thumbnail)
 VALUES
   ('SR-REIHO-01', '1 GREETING CEREMONY REIHO 礼法', 'Katas Básicas', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/qfvwey3AdmA?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/qfvwey3AdmA/hqdefault.jpg'),
@@ -64,9 +64,13 @@ VALUES
   ('SR-SHOSHINSHA-P5', '5 SHOSHINSHA PROGRAM 5', 'Katas Básicas', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/mJAW_NqLZl4?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/mJAW_NqLZl4/hqdefault.jpg'),
   ('SR-SHOSHINSHA-R1', '1 SHOSHINSHA REVIEW 1', 'Katas Básicas', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/qAgu67V084g?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/qAgu67V084g/hqdefault.jpg'),
   ('SR-SHOSHINSHA-R2', '2 SHOSHINSHA REVIEW 2', 'Katas Básicas', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/Qp_haJk4Wn0?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/Qp_haJk4Wn0/hqdefault.jpg'),
-  ('SR-MABUNI-YOTSU-01', 'MABUNI YOTSU NO KATAS', 'Katas Básicas', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/uLkBMl38W9w?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/uLkBMl38W9w/hqdefault.jpg'),
   ('SR-KIHON-KATAS-01', 'KIHON NO KATAS', 'Katas Básicas', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/0k8p-7SDNEA?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/0k8p-7SDNEA/hqdefault.jpg'),
-  ('SR-SAKUGAWA-TEN-01', 'SAKUGAWA TEN NO KATA', 'Katas Básicas', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/M_9WqjZ0V7w?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/M_9WqjZ0V7w/hqdefault.jpg')
+  ('SR-MABUNI-YOTSU-01', 'MABUNI YOTSU NO KATAS', 'Katas Elementales', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/uLkBMl38W9w?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/uLkBMl38W9w/hqdefault.jpg'),
+  ('SR-SAKUGAWA-TEN-01', 'SAKUGAWA TEN NO KATA', 'Katas Elementales', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/M_9WqjZ0V7w?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/M_9WqjZ0V7w/hqdefault.jpg'),
+  ('SR-KUNIBA-SHIHO-01', 'KUNIBA SHIHO NO KATA', 'Katas Intermedias', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/3k20c-S9VA4?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/3k20c-S9VA4/hqdefault.jpg'),
+  ('SR-NIPPON-KOTAI-01', 'NIPPON KOTAI RHIN', 'Katas Intermedias', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/czUKIpUy4bE?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/czUKIpUy4bE/hqdefault.jpg'),
+  ('SR-ITOSU-PINNAN-01', '1 ITOSU PINNAN NIDAN VISTA FRENTE', 'Primera Kata Fundamental', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/rRjkuLJRoDE?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/rRjkuLJRoDE/hqdefault.jpg'),
+  ('SR-ITOSU-PINNAN-02', '2 ITOSU PINNAN NIDAN VISTA TRASERA', 'Primera Kata Fundamental', '10:00', 'Todos', 'Hanshi Jorge Jr.', 'Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.', 'https://www.youtube-nocookie.com/embed/BvefwaP_swg?autoplay=1&rel=0&playsinline=1', 'https://img.youtube.com/vi/BvefwaP_swg/hqdefault.jpg')
 ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,
   category = EXCLUDED.category,

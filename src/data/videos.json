@@ -110,17 +110,6 @@
     "thumbnail": "https://img.youtube.com/vi/Qp_haJk4Wn0/hqdefault.jpg"
   },
   {
-    "id": "SR-MABUNI-YOTSU-01",
-    "title": "MABUNI YOTSU NO KATAS",
-    "category": "Katas Básicas",
-    "duration": "10:00",
-    "level": "Todos",
-    "instructor": "Hanshi Jorge Jr.",
-    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
-    "videoUrl": "https://www.youtube-nocookie.com/embed/uLkBMl38W9w?autoplay=1&rel=0&playsinline=1",
-    "thumbnail": "https://img.youtube.com/vi/uLkBMl38W9w/hqdefault.jpg"
-  },
-  {
     "id": "SR-KIHON-KATAS-01",
     "title": "KIHON NO KATAS",
     "category": "Katas Básicas",
@@ -132,14 +121,69 @@
     "thumbnail": "https://img.youtube.com/vi/0k8p-7SDNEA/hqdefault.jpg"
   },
   {
+    "id": "SR-MABUNI-YOTSU-01",
+    "title": "MABUNI YOTSU NO KATAS",
+    "category": "Katas Elementales",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/uLkBMl38W9w?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/uLkBMl38W9w/hqdefault.jpg"
+  },
+  {
     "id": "SR-SAKUGAWA-TEN-01",
     "title": "SAKUGAWA TEN NO KATA",
-    "category": "Katas Básicas",
+    "category": "Katas Elementales",
     "duration": "10:00",
     "level": "Todos",
     "instructor": "Hanshi Jorge Jr.",
     "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
     "videoUrl": "https://www.youtube-nocookie.com/embed/M_9WqjZ0V7w?autoplay=1&rel=0&playsinline=1",
     "thumbnail": "https://img.youtube.com/vi/M_9WqjZ0V7w/hqdefault.jpg"
+  },
+  {
+    "id": "SR-KUNIBA-SHIHO-01",
+    "title": "KUNIBA SHIHO NO KATA",
+    "category": "Katas Intermedias",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/3k20c-S9VA4?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/3k20c-S9VA4/hqdefault.jpg"
+  },
+  {
+    "id": "SR-NIPPON-KOTAI-01",
+    "title": "NIPPON KOTAI RHIN",
+    "category": "Katas Intermedias",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/czUKIpUy4bE?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/czUKIpUy4bE/hqdefault.jpg"
+  },
+  {
+    "id": "SR-ITOSU-PINNAN-01",
+    "title": "1 ITOSU PINNAN NIDAN VISTA FRENTE",
+    "category": "Primera Kata Fundamental",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/rRjkuLJRoDE?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/rRjkuLJRoDE/hqdefault.jpg"
+  },
+  {
+    "id": "SR-ITOSU-PINNAN-02",
+    "title": "2 ITOSU PINNAN NIDAN VISTA TRASERA",
+    "category": "Primera Kata Fundamental",
+    "duration": "10:00",
+    "level": "Todos",
+    "instructor": "Hanshi Jorge Jr.",
+    "description": "Video instructivo oficial del Dojo Shito-Ryu Sosa-Kai.",
+    "videoUrl": "https://www.youtube-nocookie.com/embed/BvefwaP_swg?autoplay=1&rel=0&playsinline=1",
+    "thumbnail": "https://img.youtube.com/vi/BvefwaP_swg/hqdefault.jpg"
   }
 ]
