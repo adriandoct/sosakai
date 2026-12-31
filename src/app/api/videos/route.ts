@@ -59,13 +59,18 @@ function isBlacklisted(v?: Partial<VideoRecord> | null): boolean {
   return false;
 }
 
+function normalizeCategory(cat?: string): string {
+  if (!cat || cat.trim() === "Katas Básicos") return "Katas Básicas";
+  return cat;
+}
+
 function deduplicateVideos(list: VideoRecord[]): VideoRecord[] {
   const map = new Map<string, VideoRecord>();
   for (const v of list) {
     if (!v || isBlacklisted(v) || !v.videoUrl) continue;
     const key = getVideoUniqueKey(v);
     if (!map.has(key)) {
-      map.set(key, v);
+      map.set(key, { ...v, category: normalizeCategory(v.category) });
     }
   }
   return Array.from(map.values());
@@ -290,7 +295,7 @@ async function readFromSupabaseTable(): Promise<VideoRecord[] | null> {
     return rows.map((r: Record<string, string>) => ({
       id: r.id,
       title: r.title,
-      category: r.category || "Katas Básicos",
+      category: normalizeCategory(r.category),
       duration: r.duration || "10:00",
       level: r.level || "Todos",
       instructor: r.instructor || "Hanshi Jorge Jr.",
@@ -502,7 +507,7 @@ export async function POST(req: NextRequest) {
       const newRec: VideoRecord = {
         id: data.id || `V-${Date.now()}`,
         title: data.title,
-        category: data.category || "Katas Básicos",
+        category: normalizeCategory(data.category),
         duration: data.duration || "10:00",
         level: data.level || "Todos",
         instructor: data.instructor || "Hanshi Jorge Jr.",

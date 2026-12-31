@@ -20,7 +20,6 @@ import { useUser } from "../UserContext";
 import defaultVideos from "@/data/videos.json";
 
 const VIDEO_CATEGORIES = [
-  "Katas Básicos",
   "Katas Básicas",
   "Katas Elementales",
   "Katas Intermedias",
@@ -32,6 +31,23 @@ const VIDEO_CATEGORIES = [
 ] as const;
 
 type VideoCategory = (typeof VIDEO_CATEGORIES)[number];
+
+function normalizeVideoCategory(category?: string): VideoCategory {
+  if (!category || category.trim() === "Katas Básicos") {
+    return "Katas Básicas";
+  }
+  if ((VIDEO_CATEGORIES as readonly string[]).includes(category)) {
+    return category as VideoCategory;
+  }
+  return "Katas Básicas";
+}
+
+function normalizeVideo(v: DojoVideo): DojoVideo {
+  return {
+    ...v,
+    category: normalizeVideoCategory(v.category),
+  };
+}
 
 type VideoLevel = "Principiante" | "Intermedio" | "Avanzado" | "Todos";
 
@@ -270,7 +286,7 @@ function loadAllVideos(): DojoVideo[] {
     } catch {}
   }
 
-  return Array.from(map.values());
+  return Array.from(map.values()).map(normalizeVideo);
 }
 
 // Save merged list for backwards compatibility
@@ -364,7 +380,7 @@ export default function VideosPage() {
     description: string;
   }>({
     title: "",
-    category: "Katas Básicos",
+    category: "Katas Básicas",
     videoUrl: "",
     instructor: "",
     level: "Todos",
@@ -424,9 +440,9 @@ export default function VideosPage() {
 
         if (isCloudMode) {
           // Global cloud DB is active: server is the authoritative source of truth worldwide
-          const validServer = (serverData as DojoVideo[]).filter(
-            (v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v)
-          );
+          const validServer = (serverData as DojoVideo[])
+            .filter((v) => v && v.id && v.videoUrl && !isDemoOrBlacklisted(v))
+            .map(normalizeVideo);
           const serverKeys = new Set(validServer.map((v) => getVideoUniqueKey(v)));
           const pendingCustom = getCustomVideos().filter(
             (v) => v && v.videoUrl && !serverKeys.has(getVideoUniqueKey(v))
@@ -561,7 +577,7 @@ export default function VideosPage() {
     // Reset Form & show notification
     setFormData({
       title: "",
-      category: "Katas Básicos",
+      category: "Katas Básicas",
       videoUrl: "",
       instructor: "",
       level: "Todos",
